@@ -4,6 +4,87 @@ const crypto = require("node:crypto");
 const http = require("node:http");
 const { WebSocketServer } = require("ws");
 
+const NON_MUSIC_PACKAGES = new Set([
+    "com.zhiliaoapp.musically",
+    "com.zhiliaoapp.musically.go",
+    "com.ss.android.ugc.trill",
+    "com.ss.android.ugc.aweme",
+    "com.google.android.youtube",
+    "com.instagram.android",
+    "com.facebook.katana",
+    "com.facebook.orca",
+    "com.snapchat.android",
+    "com.twitter.android",
+    "com.reddit.frontpage",
+    "tv.twitch.android.app",
+    "com.kick.mobile",
+    "com.netflix.mediaclient",
+    "com.disney.disneyplus",
+    "com.amazon.avod.thirdpartyclient",
+    "com.crunchyroll.crunchyroid",
+    "tv.danmaku.bili",
+    "com.android.chrome",
+    "org.mozilla.firefox",
+    "com.brave.browser",
+    "com.microsoft.emmx",
+    "com.opera.browser",
+    "com.sec.android.app.sbrowser",
+    "com.discord",
+    "org.telegram.messenger",
+    "com.whatsapp"
+]);
+
+const MUSIC_PACKAGE_PATTERNS = [
+    [(s) => s.includes("youtube.music") || s.includes("ytmusic") || s.includes("yt.music"), "YouTube Music"],
+    [(s) => s.includes("spotify"), "Spotify"],
+    [(s) => s.includes("deezer"), "Deezer"],
+    [(s) => s.includes("soundcloud"), "SoundCloud"],
+    [(s) => s.includes("apple.android.music"), "Apple Music"],
+    [(s) => s.includes("tidal"), "Tidal"],
+    [(s) => s.includes("qobuz"), "Qobuz"],
+    [(s) => s.includes("metrolist"), "Metrolist"],
+    [(s) => s.includes("innertune") || s.includes("zionhuang.music"), "InnerTune"],
+    [(s) => s.includes("outertune"), "OuterTune"],
+    [(s) => s.includes("rimusic"), "RiMusic"],
+    [(s) => s.includes("simpmusic"), "SimpMusic"],
+    [(s) => s.includes("vimusic"), "ViMusic"],
+    [(s) => s.includes("kreate"), "Kreate"],
+    [(s) => s.includes("spotube"), "Spotube"],
+    [(s) => s.includes("symfonium"), "Symfonium"],
+    [(s) => s.includes("plexamp"), "Plexamp"],
+    [(s) => s.includes("musicolet"), "Musicolet"],
+    [(s) => s.includes("poweramp"), "Poweramp"],
+    [(s) => s.includes("bandcamp"), "Bandcamp"],
+    [(s) => s.includes("audiomack"), "Audiomack"],
+    [(s) => s.includes("yandex.music"), "Yandex Music"]
+];
+
+function classifyMusicSource(sourcePackage, sourceApp, rawIsMusicPlayer) {
+    const pkg = typeof sourcePackage === "string" ? sourcePackage.trim().toLowerCase() : "";
+    const app = typeof sourceApp === "string" ? sourceApp.trim() : "";
+
+    if (pkg && (NON_MUSIC_PACKAGES.has(pkg) || pkg.endsWith(".android.youtube"))) {
+        return { isMusicPlayer: false, sourceApp: app };
+    }
+
+    if (pkg) {
+        for (const [matcher, label] of MUSIC_PACKAGE_PATTERNS) {
+            if (matcher(pkg)) {
+                const isGenericApp = !app || app.toLowerCase() === "music" || app.toLowerCase() === "audio";
+                return {
+                    isMusicPlayer: true,
+                    sourceApp: isGenericApp ? label : app
+                };
+            }
+        }
+    }
+
+    return {
+        isMusicPlayer: rawIsMusicPlayer === undefined ? true : Boolean(rawIsMusicPlayer),
+        sourceApp: app
+    };
+}
+
 function readJsonBody(req) {
     return new Promise((resolve) => {
         const chunks = [];
@@ -176,6 +257,12 @@ class LocalDiscordApiServer {
         }
 
         if (state.song && typeof state.song === "object" && state.song.title) {
+            const rawSourcePkg = String(state.song.sourcePackage || "");
+            const classified = classifyMusicSource(
+                rawSourcePkg,
+                String(state.song.sourceApp || ""),
+                state.song.isMusicPlayer
+            );
             this.song = {
                 title: String(state.song.title),
                 artist: String(state.song.artist || ""),
@@ -185,9 +272,9 @@ class LocalDiscordApiServer {
                 isPaused: Boolean(state.song.isPaused),
                 videoId: String(state.song.videoId || ""),
                 url: String(state.song.url || ""),
-                sourcePackage: String(state.song.sourcePackage || ""),
-                sourceApp: String(state.song.sourceApp || ""),
-                isMusicPlayer: state.song.isMusicPlayer !== false,
+                sourcePackage: rawSourcePkg,
+                sourceApp: classified.sourceApp,
+                isMusicPlayer: classified.isMusicPlayer,
                 imageSrc: state.song.imageSrc || null,
                 updatedAt: Date.now()
             };
@@ -446,4 +533,4 @@ class LocalDiscordApiServer {
     }
 }
 
-module.exports = { LocalDiscordApiServer };
+module.exports = { LocalDiscordApiServer, classifyMusicSource };

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const dgram = require("node:dgram");
 const WebSocket = require("ws");
 const { encodeStereoPacket, decodeStereoPacket, parseAudioPacketHeader, CODEC_ADPCM, CODEC_OPUS } = require("../src/adpcm");
-const { LocalDiscordApiServer } = require("../src/local-api");
+const { LocalDiscordApiServer, classifyMusicSource } = require("../src/local-api");
 const { LanDiscoveryAndSignalServer, DISCOVER_MAGIC } = require("../src/lan-server");
 
 async function testAdpcmCodec() {
@@ -137,6 +137,44 @@ async function testLocalApi() {
     const songWithMeta = await fetch(`${base}/api/v1/song`).then((r) => r.json());
     assert.equal(songWithMeta.sourceApp, "YouTube Music");
     assert.equal(songWithMeta.isMusicPlayer, true);
+
+    // 3c. Modded/patched music apps classified accurately while TikTok / YouTube Video stay blocked
+    const morphe = classifyMusicSource("app.morphe.android.apps.youtube.music", "Music", false);
+    assert.equal(morphe.isMusicPlayer, true);
+    assert.equal(morphe.sourceApp, "YouTube Music");
+    const customYtm = classifyMusicSource("app.custom.android.apps.youtube.music", "", false);
+    assert.equal(customYtm.isMusicPlayer, true);
+    assert.equal(customYtm.sourceApp, "YouTube Music");
+    const tiktok = classifyMusicSource("com.zhiliaoapp.musically", "TikTok", false);
+    assert.equal(tiktok.isMusicPlayer, false);
+    const ytVideo = classifyMusicSource("app.revanced.android.youtube", "YouTube", false);
+    assert.equal(ytVideo.isMusicPlayer, false);
+
+    // Ensure updateMediaState overrides stale v2.1.0 isMusicPlayer=false for modded YTM
+    api.updateMediaState({
+        song: {
+            title: "Test Modded",
+            artist: "Artist",
+            sourcePackage: "app.morphe.android.apps.youtube.music",
+            sourceApp: "Music",
+            isMusicPlayer: false
+        }
+    });
+    const moddedSong = await fetch(`${base}/api/v1/song`).then((r) => r.json());
+    assert.equal(moddedSong.isMusicPlayer, true);
+    assert.equal(moddedSong.sourceApp, "YouTube Music");
+
+    // Restore original song for subsequent WS assertion
+    api.updateMediaState({
+        song: {
+            title: "Midnight City",
+            artist: "M83",
+            album: "Hurry Up, We're Dreaming",
+            songDuration: 243,
+            elapsedSeconds: 30,
+            isPaused: false
+        }
+    });
 
     // 4. WebSocket PLAYER_INFO
     const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`);

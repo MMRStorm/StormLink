@@ -1,6 +1,6 @@
 {
   "name": "stormlink-pc",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "StormLink PC: bidirectional Android <-> PC WebRTC P2P audio (Opus/ADPCM, LAN Direct, CGNAT Relay) + BetterDiscord music controls",
   "main": "src/main.js",
   "scripts": {

@@ -63,7 +63,7 @@ class StormNotificationListenerService : NotificationListenerService() {
             }
         }
 
-        fun findActiveMediaFallback(preferredPackages: Set<String>): FallbackMediaNotification? {
+        fun findActiveMediaFallback(isPreferredPackage: (String) -> Boolean): FallbackMediaNotification? {
             val svc = instanceRef?.get() ?: return null
             val notifications = try {
                 svc.activeNotifications ?: return null
@@ -78,7 +78,7 @@ class StormNotificationListenerService : NotificationListenerService() {
             }
             if (mediaNotifs.isEmpty()) return null
 
-            val chosen = mediaNotifs.firstOrNull { preferredPackages.contains(it.packageName) }
+            val chosen = mediaNotifs.firstOrNull { isPreferredPackage(it.packageName) }
                 ?: mediaNotifs.first()
 
             val extras = chosen.notification.extras

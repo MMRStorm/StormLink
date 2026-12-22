@@ -1,6 +1,7 @@
 package io.github.mmrstorm.stormlink.media
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -136,7 +137,7 @@ class MediaSessionMonitor(
         }
 
         // Fallback via NotificationListenerService.activeNotifications (works on aggressive OEM ROMs)
-        val fallback = StormNotificationListenerService.findActiveMediaFallback(MUSIC_APPS.keys)
+        val fallback = StormNotificationListenerService.findActiveMediaFallback { isMusicPackage(it) }
         if (fallback != null && fallback.token != null) {
             val ctrl = try {
                 MediaController(context, fallback.token)
@@ -155,8 +156,8 @@ class MediaSessionMonitor(
 
     private fun selectController(controllers: List<MediaController>, forceCover: Boolean = false) {
         val allowAll = includeAllPlayers()
-        val musicCtrls = controllers.filter { MUSIC_APPS.containsKey(it.packageName) }
-        val otherCtrls = if (allowAll) controllers.filter { !MUSIC_APPS.containsKey(it.packageName) } else emptyList()
+        val musicCtrls = controllers.filter { isMusicPackage(it.packageName) }
+        val otherCtrls = if (allowAll) controllers.filter { !isMusicPackage(it.packageName) } else emptyList()
 
         // Prefer actively playing music app -> paused music app -> playing other media -> any other media
         val chosen = musicCtrls.firstOrNull { isActivelyPlaying(it) }
@@ -292,8 +293,7 @@ class MediaSessionMonitor(
         }
 
         val sourcePkg = ctrl?.packageName ?: fallback?.packageName.orEmpty()
-        val isMusic = MUSIC_APPS.containsKey(sourcePkg)
-        val sourceApp = MUSIC_APPS[sourcePkg] ?: sourcePkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        val (isMusic, sourceApp) = classifyMediaApp(sourcePkg)
 
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim()?.takeIf { it.isNotEmpty() }
             ?: fallback?.title?.takeIf { it.isNotEmpty() }
@@ -389,6 +389,42 @@ class MediaSessionMonitor(
         onStateChanged(payload, diagLabel)
     }
 
+    private fun resolveAppLabel(pkg: String): String {
+        if (pkg.isBlank()) return ""
+        return try {
+            val appInfo = context.packageManager.getApplicationInfo(pkg, 0)
+            context.packageManager.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        } catch (_: Throwable) {
+            pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        }
+    }
+
+    private fun classifyMediaApp(pkg: String): Pair<Boolean, String> {
+        if (pkg.isBlank()) return false to ""
+        val lower = pkg.lowercase()
+
+        // Explicit non-music blocklist first (e.g. TikTok contains "musically", patched YouTube Video ends with ".android.youtube")
+        if (NON_MUSIC_PACKAGES.contains(lower) || lower.endsWith(".android.youtube")) {
+            return false to resolveAppLabel(pkg)
+        }
+
+        // Exact map or known modded/forked music app patterns
+        classifyPackageName(pkg)?.let { return it }
+
+        // Fallback: Android ApplicationInfo.CATEGORY_AUDIO (works for any future music player)
+        return try {
+            val appInfo = context.packageManager.getApplicationInfo(pkg, 0)
+            val label = context.packageManager.getApplicationLabel(appInfo)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+            (appInfo.category == ApplicationInfo.CATEGORY_AUDIO) to label
+        } catch (_: Throwable) {
+            false to pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        }
+    }
+
+    private fun isMusicPackage(pkg: String): Boolean = classifyMediaApp(pkg).first
+
     private fun encodeCoverJpeg(bitmap: Bitmap): Pair<String, String>? {
         return try {
             val scaled = Bitmap.createScaledBitmap(bitmap, 256, 256, true)
@@ -406,15 +442,52 @@ class MediaSessionMonitor(
     }
 
     companion object {
+        val NON_MUSIC_PACKAGES = setOf(
+            "com.zhiliaoapp.musically",
+            "com.zhiliaoapp.musically.go",
+            "com.ss.android.ugc.trill",
+            "com.ss.android.ugc.aweme",
+            "com.google.android.youtube",
+            "com.instagram.android",
+            "com.facebook.katana",
+            "com.facebook.orca",
+            "com.snapchat.android",
+            "com.twitter.android",
+            "com.reddit.frontpage",
+            "tv.twitch.android.app",
+            "com.kick.mobile",
+            "com.netflix.mediaclient",
+            "com.disney.disneyplus",
+            "com.amazon.avod.thirdpartyclient",
+            "com.crunchyroll.crunchyroid",
+            "tv.danmaku.bili",
+            "com.android.chrome",
+            "org.mozilla.firefox",
+            "com.brave.browser",
+            "com.microsoft.emmx",
+            "com.opera.browser",
+            "com.sec.android.app.sbrowser",
+            "com.discord",
+            "org.telegram.messenger",
+            "com.whatsapp"
+        )
+
         val MUSIC_APPS = mapOf(
             "com.google.android.apps.youtube.music" to "YouTube Music",
-            "app.revanced.android.apps.youtube.music" to "YouTube Music ReVanced",
-            "app.rvx.android.apps.youtube.music" to "YouTube Music RVX",
+            "app.morphe.android.apps.youtube.music" to "YouTube Music",
+            "app.revanced.android.apps.youtube.music" to "YouTube Music",
+            "app.rvx.android.apps.youtube.music" to "YouTube Music",
             "com.metrolist.music" to "Metrolist",
-            "com.zionhuang.music" to "InnerTune / Metrolist",
+            "com.zionhuang.music" to "InnerTune",
             "com.dd3boh.outertune" to "OuterTune",
             "it.fast4x.rimusic" to "RiMusic",
             "com.maxrave.simpmusic" to "SimpMusic",
+            "it.vfsfitvnm.vimusic" to "ViMusic",
+            "oss.krtirtho.spotube" to "Spotube",
+            "app.symfonik.music.player" to "Symfonium",
+            "tv.plex.labs.plexamp" to "Plexamp",
+            "com.msob7y.namida" to "Namida",
+            "com.foobar2000.foobar2000" to "foobar2000",
             "com.spotify.music" to "Spotify",
             "com.spotify.lite" to "Spotify Lite",
             "deezer.android.app" to "Deezer",
@@ -434,5 +507,43 @@ class MediaSessionMonitor(
             "au.com.shiftyjelly.pocketcasts" to "Pocket Casts",
             "com.audible.application" to "Audible"
         )
+
+        private val MUSIC_PATTERNS: List<Pair<(String) -> Boolean, String>> = listOf(
+            { s: String -> s.contains("youtube.music") || s.contains("ytmusic") || s.contains("yt.music") } to "YouTube Music",
+            { s: String -> s.contains("spotify") } to "Spotify",
+            { s: String -> s.contains("deezer") } to "Deezer",
+            { s: String -> s.contains("soundcloud") } to "SoundCloud",
+            { s: String -> s.contains("apple.android.music") } to "Apple Music",
+            { s: String -> s.contains("tidal") } to "Tidal",
+            { s: String -> s.contains("qobuz") } to "Qobuz",
+            { s: String -> s.contains("metrolist") } to "Metrolist",
+            { s: String -> s.contains("innertune") || s.contains("zionhuang.music") } to "InnerTune",
+            { s: String -> s.contains("outertune") } to "OuterTune",
+            { s: String -> s.contains("rimusic") } to "RiMusic",
+            { s: String -> s.contains("simpmusic") } to "SimpMusic",
+            { s: String -> s.contains("vimusic") } to "ViMusic",
+            { s: String -> s.contains("kreate") } to "Kreate",
+            { s: String -> s.contains("spotube") } to "Spotube",
+            { s: String -> s.contains("symfonium") } to "Symfonium",
+            { s: String -> s.contains("plexamp") } to "Plexamp",
+            { s: String -> s.contains("musicolet") } to "Musicolet",
+            { s: String -> s.contains("poweramp") } to "Poweramp",
+            { s: String -> s.contains("bandcamp") } to "Bandcamp",
+            { s: String -> s.contains("audiomack") } to "Audiomack",
+            { s: String -> s.contains("yandex.music") } to "Yandex Music"
+        )
+
+        fun classifyPackageName(pkg: String): Pair<Boolean, String>? {
+            val lower = pkg.trim().lowercase()
+            if (lower.isEmpty()) return null
+            if (NON_MUSIC_PACKAGES.contains(lower) || lower.endsWith(".android.youtube")) {
+                return false to ""
+            }
+            MUSIC_APPS[lower]?.let { return true to it }
+            for ((matcher, label) in MUSIC_PATTERNS) {
+                if (matcher(lower)) return true to label
+            }
+            return null
+        }
     }
 }

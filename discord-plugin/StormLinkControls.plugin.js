@@ -1,7 +1,7 @@
 /**
  * @name StormLinkControls
  * @description Mini-lecteur multi-plateformes (YouTube Music, Spotify, Deezer, Metrolist...) piloté par StormLink PC : s'active uniquement pour les lecteurs de musique, avec file d'attente/playlists, accent dynamique, paroles synchronisées et statut Discord local.
- * @version 2.1.0
+ * @version 2.1.1
  * @author MMRStorm
  * @source https://github.com/MMRStorm/StormLink
  */
@@ -815,6 +815,87 @@ function buildSongUrl(song) {
     return null;
 }
 
+const NON_MUSIC_PACKAGES = new Set([
+    "com.zhiliaoapp.musically",
+    "com.zhiliaoapp.musically.go",
+    "com.ss.android.ugc.trill",
+    "com.ss.android.ugc.aweme",
+    "com.google.android.youtube",
+    "com.instagram.android",
+    "com.facebook.katana",
+    "com.facebook.orca",
+    "com.snapchat.android",
+    "com.twitter.android",
+    "com.reddit.frontpage",
+    "tv.twitch.android.app",
+    "com.kick.mobile",
+    "com.netflix.mediaclient",
+    "com.disney.disneyplus",
+    "com.amazon.avod.thirdpartyclient",
+    "com.crunchyroll.crunchyroid",
+    "tv.danmaku.bili",
+    "com.android.chrome",
+    "org.mozilla.firefox",
+    "com.brave.browser",
+    "com.microsoft.emmx",
+    "com.opera.browser",
+    "com.sec.android.app.sbrowser",
+    "com.discord",
+    "org.telegram.messenger",
+    "com.whatsapp"
+]);
+
+const MUSIC_PACKAGE_PATTERNS = [
+    [(s) => s.includes("youtube.music") || s.includes("ytmusic") || s.includes("yt.music"), "YouTube Music"],
+    [(s) => s.includes("spotify"), "Spotify"],
+    [(s) => s.includes("deezer"), "Deezer"],
+    [(s) => s.includes("soundcloud"), "SoundCloud"],
+    [(s) => s.includes("apple.android.music"), "Apple Music"],
+    [(s) => s.includes("tidal"), "Tidal"],
+    [(s) => s.includes("qobuz"), "Qobuz"],
+    [(s) => s.includes("metrolist"), "Metrolist"],
+    [(s) => s.includes("innertune") || s.includes("zionhuang.music"), "InnerTune"],
+    [(s) => s.includes("outertune"), "OuterTune"],
+    [(s) => s.includes("rimusic"), "RiMusic"],
+    [(s) => s.includes("simpmusic"), "SimpMusic"],
+    [(s) => s.includes("vimusic"), "ViMusic"],
+    [(s) => s.includes("kreate"), "Kreate"],
+    [(s) => s.includes("spotube"), "Spotube"],
+    [(s) => s.includes("symfonium"), "Symfonium"],
+    [(s) => s.includes("plexamp"), "Plexamp"],
+    [(s) => s.includes("musicolet"), "Musicolet"],
+    [(s) => s.includes("poweramp"), "Poweramp"],
+    [(s) => s.includes("bandcamp"), "Bandcamp"],
+    [(s) => s.includes("audiomack"), "Audiomack"],
+    [(s) => s.includes("yandex.music"), "Yandex Music"]
+];
+
+function classifyMusicSource(sourcePackage, sourceApp, rawIsMusicPlayer) {
+    const pkg = typeof sourcePackage === "string" ? sourcePackage.trim().toLowerCase() : "";
+    const app = typeof sourceApp === "string" ? sourceApp.trim() : "";
+
+    if (pkg && (NON_MUSIC_PACKAGES.has(pkg) || pkg.endsWith(".android.youtube"))) {
+        return { isMusicPlayer: false, sourceApp: app };
+    }
+
+    if (pkg) {
+        for (const [matcher, label] of MUSIC_PACKAGE_PATTERNS) {
+            if (matcher(pkg)) {
+                const isGenericApp = !app || app.toLowerCase() === "music" || app.toLowerCase() === "audio";
+                return {
+                    isMusicPlayer: true,
+                    sourceApp: isGenericApp ? label : app
+                };
+            }
+        }
+    }
+
+    return {
+        isMusicPlayer: rawIsMusicPlayer === undefined ? true : Boolean(rawIsMusicPlayer),
+        sourceApp: app
+    };
+}
+
 function normalizeSong(data, prevSong) {
     if (!data || typeof data !== "object") return null;
     const title = typeof data.title === "string" ? data.title.trim() : "";
@@ -837,6 +918,10 @@ function normalizeSong(data, prevSong) {
         }
     }
 
+    const sourcePackage = typeof data.sourcePackage === "string" ? data.sourcePackage.trim() : "";
+    const rawSourceApp = typeof data.sourceApp === "string" ? data.sourceApp.trim() : "";
+    const classified = classifyMusicSource(sourcePackage, rawSourceApp, data.isMusicPlayer);
+
     return {
         title,
         artist: typeof data.artist === "string" ? data.artist.trim() : "",
@@ -847,9 +932,9 @@ function normalizeSong(data, prevSong) {
         isPaused: Boolean(data.isPaused),
         url: typeof data.url === "string" ? data.url.trim() : "",
         videoId: typeof data.videoId === "string" ? data.videoId.trim() : "",
-        sourcePackage: typeof data.sourcePackage === "string" ? data.sourcePackage.trim() : "",
-        sourceApp: typeof data.sourceApp === "string" ? data.sourceApp.trim() : "",
-        isMusicPlayer: data.isMusicPlayer === undefined ? true : Boolean(data.isMusicPlayer),
+        sourcePackage,
+        sourceApp: classified.sourceApp,
+        isMusicPlayer: classified.isMusicPlayer,
         syncedAt: Date.now()
     };
 }
