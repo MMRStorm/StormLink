@@ -1,0 +1,21 @@
+[Unit]
+Description=StormLink WebRTC Signaling Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stormlink
+WorkingDirectory=/opt/stormlink-signal
+EnvironmentFile=/opt/stormlink-signal/.env
+ExecStart=/usr/bin/node /opt/stormlink-signal/server.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=80M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/stormlink-signal
+
+[Install]
+WantedBy=multi-user.target

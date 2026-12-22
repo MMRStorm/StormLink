@@ -1,0 +1,16 @@
+{
+  "name": "stormlink-signal",
+  "version": "2.1.0",
+  "description": "Ultra-lightweight bidirectional WebRTC signaling & CGNAT relay server for StormLink (any Node.js 20+ server, VPS, Docker, or SBC)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/signal.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

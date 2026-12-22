@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sl_bg">#1E1F22</color>
+    <color name="sl_surface">#2B2D31</color>
+    <color name="sl_surface_alt">#313338</color>
+    <color name="sl_text">#F2F3F5</color>
+    <color name="sl_muted">#B5BAC1</color>
+    <color name="sl_brand">#5865F2</color>
+    <color name="sl_green">#23A55A</color>
+    <color name="sl_red">#DA373C</color>
+    <color name="sl_amber">#F0B232</color>
+</resources>

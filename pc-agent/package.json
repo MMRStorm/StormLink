@@ -1,0 +1,36 @@
+{
+  "name": "stormlink-pc",
+  "version": "2.1.0",
+  "description": "StormLink PC: bidirectional Android <-> PC WebRTC P2P audio (Opus/ADPCM, LAN Direct, CGNAT Relay) + BetterDiscord music controls",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:hidden": "electron . --hidden",
+    "build:win": "electron-builder --win portable",
+    "test": "node test/pc-agent.test.js",
+    "test:e2e": "node test/e2e-electron.test.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.mmrstorm.stormlink.pc",
+    "productName": "StormLink PC",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        "portable"
+      ]
+    }
+  }
+}
