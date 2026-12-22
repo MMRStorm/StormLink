@@ -5,136 +5,191 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ws: wss: http://127.0.0.1:*; img-src 'self' data: https: http://127.0.0.1:*; style-src 'self' 'unsafe-inline';">
     <title>StormLink PC</title>
+    <link rel="stylesheet" href="./ler-tokens.css">
     <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
-    <div class="app">
-        <header class="topbar">
-            <div class="brand">
-                <div class="logo">⚡</div>
-                <div>
-                    <h1>StormLink PC</h1>
-                    <p class="subtitle">Audio bidirectionnel Tel ↔ PC (tout audio) + Contrôles musique Discord (:26538)</p>
+<body class="ler-canvas">
+    <div class="ler-app">
+        <header class="ler-card ler-topbar">
+            <div class="ler-topbar-main">
+                <div class="ler-brand">
+                    <div class="ler-logo" aria-hidden="true">
+                        <svg class="ler-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 10v4" />
+                            <path d="M6 7v10" />
+                            <path d="M10 4v16" />
+                            <path d="M14 7v10" />
+                            <path d="M18 9v6" />
+                            <path d="M22 11v2" />
+                        </svg>
+                    </div>
+                    <div class="ler-brand-copy">
+                        <h1 class="ler-heading">StormLink PC</h1>
+                        <p class="ler-subtitle">Audio bidirectionnel Tel ↔ PC + Contrôles Discord (:26538)</p>
+                    </div>
                 </div>
             </div>
-            <div class="badges">
-                <span id="badge-remote" class="badge offline">Serveur distant : Optionnel</span>
-                <span id="badge-lan" class="badge online">LAN : Actif :26539</span>
-                <span id="badge-p2p" class="badge offline">Flux : Inactif</span>
+            <div class="ler-badges" role="status" aria-live="polite">
+                <span id="badge-remote" class="ler-badge badge offline">Serveur distant : Optionnel</span>
+                <span id="badge-lan" class="ler-badge badge online">LAN : Actif :26539</span>
+                <span id="badge-p2p" class="ler-badge badge offline">Flux : Inactif</span>
             </div>
         </header>
 
-        <section id="approval-banner" class="card approval hidden" role="alertdialog" aria-labelledby="approval-title">
-            <h2 id="approval-title">Demande de connexion entrante</h2>
-            <p id="approval-info" class="muted"></p>
-            <div class="verify-box">
-                <span>Code de vérification</span>
+        <section id="approval-banner" class="ler-card ler-section-card ler-approval hidden" role="alertdialog" aria-labelledby="approval-title">
+            <div class="ler-kicker">CONNEXION ENTRANTE</div>
+            <h2 id="approval-title" class="ler-heading ler-approval-title">Demande de connexion entrante</h2>
+            <p id="approval-info" class="ler-muted ler-approval-info"></p>
+            <div class="ler-well ler-verify-box">
+                <span class="ler-verify-label">Code de vérification</span>
                 <strong id="approval-code">000000</strong>
             </div>
-            <div class="btn-row">
-                <button id="btn-approve-once" class="btn primary">Accepter cette fois</button>
-                <button id="btn-approve-trust" class="btn success">Toujours autoriser</button>
-                <button id="btn-deny" class="btn danger">Refuser</button>
+            <div class="ler-btn-row">
+                <button id="btn-approve-once" class="ler-btn ler-btn-secondary" type="button">Accepter cette fois</button>
+                <button id="btn-approve-trust" class="ler-btn ler-btn-primary" type="button">Toujours autoriser</button>
+                <button id="btn-deny" class="ler-btn ler-btn-danger" type="button">Refuser</button>
             </div>
         </section>
 
-        <section class="card now-playing">
-            <div class="np-row">
-                <img id="np-cover" class="cover hidden" alt="Pochette">
-                <div id="np-cover-fallback" class="cover fallback">♪</div>
-                <div class="np-meta">
-                    <div id="np-title" class="np-title">Aucun flux actif</div>
-                    <div id="np-artist" class="muted">En attente d'une connexion depuis ton téléphone…</div>
-                    <div id="np-audio-stat" class="audio-stat muted">Audio : inactif</div>
+        <section class="ler-card ler-section-card">
+            <div class="ler-section-head">
+                <div>
+                    <div class="ler-kicker">FLUX AUDIO</div>
+                    <h2 class="ler-section-title">Lecture &amp; routage</h2>
                 </div>
             </div>
-            <div class="audio-controls">
-                <button id="btn-pc-mute" class="btn secondary small" type="button">Son PC : Actif</button>
-                <input id="pc-volume" type="range" min="0" max="100" value="100" aria-label="Volume sortie PC">
-                <span id="pc-volume-label" class="muted">100%</span>
-            </div>
-            <div class="audio-controls buffer-controls">
-                <span class="buffer-title" title="Ajoute volontairement de la latence pour rattraper les paquets perdus (Wi-Fi / 5G)">Tampon anti-coupures</span>
-                <input id="pc-buffer" type="range" min="60" max="1000" step="20" value="250" aria-label="Tampon anti-coupures en millisecondes">
-                <span id="pc-buffer-label" class="muted">250 ms</span>
-            </div>
-            <div class="mode-section">
-                <div class="mode-switcher" role="group" aria-label="Mode audio">
-                    <button id="mode-phone-to-pc" class="mode-btn active" type="button">Tel → PC</button>
-                    <button id="mode-pc-to-phone" class="mode-btn" type="button">PC → Tel</button>
-                    <button id="mode-shared" class="mode-btn" type="button">Partagé à 2</button>
+
+            <div class="ler-well ler-np-well">
+                <img id="np-cover" class="ler-cover hidden" alt="Pochette du morceau">
+                <div id="np-cover-fallback" class="ler-cover ler-cover-fallback" aria-hidden="true">
+                    <svg class="ler-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 18V5l12-2v13" />
+                        <circle cx="6" cy="18" r="3" />
+                        <circle cx="18" cy="16" r="3" />
+                    </svg>
                 </div>
-                <div class="mode-status-row">
-                    <span id="mode-hint" class="mode-hint muted">Écoute le son du téléphone sur ton PC (+ contrôles Discord)</span>
-                    <span id="pc-capture-stat" class="muted mode-capture-stat"></span>
+                <div class="ler-np-meta">
+                    <div id="np-title" class="ler-np-title">Aucun flux actif</div>
+                    <div id="np-artist" class="ler-muted ler-np-artist">En attente d'une connexion depuis ton téléphone…</div>
+                    <div id="np-audio-stat" class="ler-audio-stat ler-mono">Audio : inactif</div>
+                </div>
+            </div>
+
+            <div class="ler-sliders-grid">
+                <div class="ler-control-row">
+                    <button id="btn-pc-mute" class="ler-btn ler-btn-secondary ler-btn-sm" type="button">Son PC : Actif</button>
+                    <input id="pc-volume" class="ler-slider" type="range" min="0" max="100" value="100" aria-label="Volume sortie PC">
+                    <span id="pc-volume-label" class="ler-mono ler-metric-val">100%</span>
+                </div>
+                <div class="ler-control-row">
+                    <span class="ler-buffer-title" title="Ajoute volontairement de la latence pour rattraper les paquets perdus (Wi-Fi / 5G)">Tampon anti-coupures</span>
+                    <input id="pc-buffer" class="ler-slider" type="range" min="60" max="1000" step="20" value="250" aria-label="Tampon anti-coupures en millisecondes">
+                    <span id="pc-buffer-label" class="ler-mono ler-metric-val">250 ms</span>
+                </div>
+            </div>
+
+            <div class="ler-mode-section">
+                <div class="ler-well ler-mode-switcher" role="group" aria-label="Mode audio">
+                    <button id="mode-phone-to-pc" class="ler-mode-btn active" type="button">Tel → PC</button>
+                    <button id="mode-pc-to-phone" class="ler-mode-btn" type="button">PC → Tel</button>
+                    <button id="mode-shared" class="ler-mode-btn" type="button">Partagé à 2</button>
+                </div>
+                <div class="ler-mode-status-row">
+                    <span id="mode-hint" class="ler-mode-hint ler-muted">Écoute le son du téléphone sur ton PC (+ contrôles Discord)</span>
+                    <span id="pc-capture-stat" class="ler-mono ler-mode-capture-stat"></span>
                 </div>
             </div>
         </section>
 
-        <section class="card">
-            <h2>Configuration réseau &amp; Démarrage</h2>
-            <form id="config-form" class="form">
-                <label>
-                    URL WebSocket du serveur distant (optionnel — pour la 5G)
-                    <input id="input-signal-url" type="text" placeholder="wss://signal.example.com/ws">
+        <section class="ler-card ler-section-card">
+            <div class="ler-section-head">
+                <div>
+                    <div class="ler-kicker">RÉSEAU &amp; APPAIRAGE</div>
+                    <h2 class="ler-section-title">Configuration &amp; démarrage</h2>
+                </div>
+            </div>
+
+            <form id="config-form" class="ler-form">
+                <label class="ler-field">
+                    <span>URL WebSocket du serveur distant (optionnel — pour la 5G)</span>
+                    <input id="input-signal-url" class="ler-input" type="text" placeholder="wss://signal.example.com/ws">
                 </label>
-                <label>
-                    Clé d'appairage (auto-générée en Wi-Fi, ou SIGNAL_SECRET du serveur distant)
-                    <div class="btn-row">
-                        <input id="input-signal-secret" type="password" style="flex:1" placeholder="Clé générée automatiquement ou secret serveur" required>
-                        <button id="btn-copy-secret" type="button" class="btn secondary small">Copier</button>
-                        <button id="btn-show-qr" type="button" class="btn primary small">QR Code</button>
+
+                <label class="ler-field">
+                    <span>Clé d'appairage (auto-générée en Wi-Fi, ou SIGNAL_SECRET du serveur distant)</span>
+                    <div class="ler-secret-row">
+                        <input id="input-signal-secret" class="ler-input ler-mono" type="password" placeholder="Clé générée automatiquement ou secret serveur" required>
+                        <button id="btn-copy-secret" type="button" class="ler-btn ler-btn-secondary ler-btn-sm">Copier</button>
+                        <button id="btn-show-qr" type="button" class="ler-btn ler-btn-primary ler-btn-sm">QR Code</button>
                     </div>
                 </label>
-                <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+
+                <label class="ler-well ler-check-row">
                     <input id="input-allow-pc-stream" type="checkbox" checked>
                     <span>Autoriser l'écoute du son PC depuis le téléphone (PC → Tel / Partagé à 2)</span>
                 </label>
-                <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+
+                <label class="ler-well ler-check-row">
                     <input id="input-open-at-login" type="checkbox">
                     <span>Lancer automatiquement au démarrage de Windows (en arrière-plan dans le tray)</span>
                 </label>
-                <details class="advanced">
+
+                <details class="ler-well ler-advanced">
                     <summary>Optionnel : serveur TURN (si CGNAT 5G strict)</summary>
-                    <label>
-                        URL TURN
-                        <input id="input-turn-url" type="text" placeholder="turn:turn.example.com:3478">
-                    </label>
-                    <div class="grid-2">
-                        <label>
-                            Utilisateur TURN
-                            <input id="input-turn-user" type="text">
+                    <div class="ler-advanced-body">
+                        <label class="ler-field">
+                            <span>URL TURN</span>
+                            <input id="input-turn-url" class="ler-input" type="text" placeholder="turn:turn.example.com:3478">
                         </label>
-                        <label>
-                            Mot de passe TURN
-                            <input id="input-turn-pass" type="password">
-                        </label>
+                        <div class="ler-grid-2">
+                            <label class="ler-field">
+                                <span>Utilisateur TURN</span>
+                                <input id="input-turn-user" class="ler-input" type="text">
+                            </label>
+                            <label class="ler-field">
+                                <span>Mot de passe TURN</span>
+                                <input id="input-turn-pass" class="ler-input" type="password">
+                            </label>
+                        </div>
                     </div>
                 </details>
-                <div class="btn-row">
-                    <button type="submit" class="btn primary">Enregistrer &amp; Reconnecter</button>
-                    <button id="btn-disconnect-p2p" type="button" class="btn secondary">Couper la session</button>
+
+                <div class="ler-btn-row">
+                    <button type="submit" class="ler-btn ler-btn-primary">Enregistrer &amp; Reconnecter</button>
+                    <button id="btn-disconnect-p2p" type="button" class="ler-btn ler-btn-secondary">Couper la session</button>
                 </div>
             </form>
         </section>
 
-        <section class="card">
-            <h2>Appareils autorisés</h2>
-            <ul id="trusted-list" class="trusted-list"></ul>
+        <section class="ler-card ler-section-card">
+            <div class="ler-section-head">
+                <div>
+                    <div class="ler-kicker">APPAREILS AUTORISÉS</div>
+                    <h2 class="ler-section-title">Paires de confiance</h2>
+                </div>
+            </div>
+            <ul id="trusted-list" class="ler-trusted-list"></ul>
         </section>
     </div>
 
-    <div id="qr-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-title">
-        <div class="modal-card">
-            <h2 id="qr-title">Appairage rapide QR Code</h2>
-            <p class="muted">Ouvre <strong>StormLink</strong> sur ton téléphone et clique sur <strong>Scanner le QR Code PC</strong>.</p>
-            <div class="qr-frame">
+    <div id="qr-modal" class="ler-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+        <div class="ler-card ler-modal-card">
+            <div class="ler-kicker">APPAIRAGE WI-FI &amp; 5G</div>
+            <h2 id="qr-title" class="ler-heading">Appairage rapide QR Code</h2>
+            <p class="ler-modal-copy">Ouvre <strong>StormLink</strong> sur ton téléphone et clique sur <strong>Scanner le QR Code PC</strong>.</p>
+            <div id="qr-skeleton" class="ler-skeleton hidden" aria-label="Génération du QR Code…"></div>
+            <div class="qr-frame hidden">
                 <img id="qr-image" alt="QR Code StormLink">
             </div>
-            <p id="qr-error" class="muted hidden"></p>
-            <button id="btn-close-qr" type="button" class="btn secondary">Fermer</button>
+            <p id="qr-error" class="ler-qr-error hidden"></p>
+            <div class="ler-btn-row">
+                <button id="btn-retry-qr" type="button" class="ler-btn ler-btn-primary ler-btn-sm hidden">Réessayer</button>
+                <button id="btn-close-qr" type="button" class="ler-btn ler-btn-secondary">Fermer</button>
+            </div>
         </div>
     </div>
+
+    <div id="ler-toast-host" class="ler-toast-host" aria-live="polite" aria-atomic="true"></div>
 
     <script src="../adpcm.js"></script>
     <script src="./renderer.js"></script>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pure OLED #000000 base (strictly zero grid/dots) -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#000000" />
+        </shape>
+    </item>
+    <!-- Ultra-subtle ambient emerald glow top-left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.14"
+                android:centerY="0.06"
+                android:gradientRadius="420dp"
+                android:startColor="#2410B981"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+    <!-- Ultra-subtle ambient emerald glow bottom-right -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.88"
+                android:centerY="0.94"
+                android:gradientRadius="380dp"
+                android:startColor="#1A10B981"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

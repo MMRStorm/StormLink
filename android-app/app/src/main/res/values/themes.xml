@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.StormLink" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/sl_brand</item>
-        <item name="android:windowBackground">@color/sl_bg</item>
+        <item name="colorPrimary">@color/ler_accent</item>
+        <item name="colorOnPrimary">@color/ler_accent_ink</item>
+        <item name="colorSecondary">@color/ler_accent_bright</item>
+        <item name="colorSurface">@color/ler_surface_solid</item>
+        <item name="colorOnSurface">@color/ler_text</item>
+        <item name="colorError">@color/ler_danger</item>
+        <item name="android:colorBackground">@color/ler_bg</item>
+        <item name="android:windowBackground">@color/ler_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

@@ -38,6 +38,8 @@ let isQuitting = false;
 let loopbackMuteLocal = false;
 const startHidden = process.argv.includes("--hidden");
 const qaSmokeMode = process.argv.includes("--qa-smoke");
+const captureArg = process.argv.find((a) => a.startsWith("--capture-screenshots="));
+const captureDir = captureArg ? captureArg.slice("--capture-screenshots=".length) : "";
 
 function getConfigPath() {
     return path.join(app.getPath("userData"), "config.json");
@@ -116,37 +118,39 @@ function pngChunk(type, data) {
 }
 
 function createTrayIcon() {
-    // Pure Node 32x32 RGBA PNG (Discord blurple rounded square + white play triangle)
+    // Pure Node 32x32 RGBA PNG (Ler DA: #0B0D0C rounded square, #10B981 border & play emblem)
     const size = 32;
     const raw = Buffer.alloc((size * 4 + 1) * size);
     const rOuter = 7;
+    const rInner = 5;
 
-    const insideRoundedRect = (x, y) => {
-        const dx = Math.max(rOuter - x, 0, x - (size - 1 - rOuter));
-        const dy = Math.max(rOuter - y, 0, y - (size - 1 - rOuter));
-        return dx * dx + dy * dy <= rOuter * rOuter;
+    const insideRounded = (x, y, pad, rad) => {
+        const dx = Math.max(pad + rad - x, 0, x - (size - 1 - pad - rad));
+        const dy = Math.max(pad + rad - y, 0, y - (size - 1 - pad - rad));
+        return dx * dx + dy * dy <= rad * rad && x >= pad && x <= size - 1 - pad && y >= pad && y <= size - 1 - pad;
     };
 
     const insideTriangle = (x, y) => {
-        // Play triangle vertices: (12, 9), (12, 23), (24, 16)
-        if (x < 12 || x > 24) return false;
-        const t = (x - 12) / 12;
-        const yMin = 9 + t * 7;
-        const yMax = 23 - t * 7;
+        if (x < 12 || x > 23) return false;
+        const t = (x - 12) / 11;
+        const yMin = 9.5 + t * 6.5;
+        const yMax = 22.5 - t * 6.5;
         return y >= yMin && y <= yMax;
     };
 
     for (let y = 0; y < size; y++) {
         const rowStart = y * (size * 4 + 1);
-        raw[rowStart] = 0; // filter: None
+        raw[rowStart] = 0;
         for (let x = 0; x < size; x++) {
             const p = rowStart + 1 + x * 4;
-            if (!insideRoundedRect(x, y)) {
+            if (!insideRounded(x, y, 0, rOuter)) {
                 raw[p] = 0; raw[p + 1] = 0; raw[p + 2] = 0; raw[p + 3] = 0;
             } else if (insideTriangle(x, y)) {
-                raw[p] = 255; raw[p + 1] = 255; raw[p + 2] = 255; raw[p + 3] = 255;
+                raw[p] = 16; raw[p + 1] = 185; raw[p + 2] = 129; raw[p + 3] = 255; // #10B981
+            } else if (!insideRounded(x, y, 2, rInner)) {
+                raw[p] = 16; raw[p + 1] = 185; raw[p + 2] = 129; raw[p + 3] = 255; // #10B981 rim
             } else {
-                raw[p] = 88; raw[p + 1] = 101; raw[p + 2] = 242; raw[p + 3] = 255;
+                raw[p] = 11; raw[p + 1] = 13; raw[p + 2] = 12; raw[p + 3] = 255;   // #0B0D0C
             }
         }
     }
@@ -177,12 +181,12 @@ function createWindow(icon) {
     mainWindow = new BrowserWindow({
         width: 500,
         height: 760,
-        minWidth: 430,
+        minWidth: 380,
         minHeight: 600,
-        backgroundColor: "#1e1f22",
+        backgroundColor: "#000000",
         title: "StormLink PC",
         icon,
-        show: qaSmokeMode ? false : !startHidden,
+        show: (qaSmokeMode || Boolean(captureDir)) ? false : !startHidden,
         autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, "preload.js"),
@@ -194,6 +198,8 @@ function createWindow(icon) {
 
     if (qaSmokeMode) {
         runQaSmokeChecks(mainWindow);
+    } else if (captureDir) {
+        runScreenshotCapture(mainWindow, captureDir);
     }
 
     mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
@@ -304,6 +310,18 @@ function runQaSmokeChecks(win) {
                     const remoteBadge = document.getElementById("badge-remote");
                     assert(Boolean(remoteBadge && remoteBadge.textContent.includes("Serveur distant")), "Remote server badge uses neutral wording");
 
+                    // 7. Ler DA visual contract checks
+                    const bodyBg = getComputedStyle(document.body).backgroundColor;
+                    assert(bodyBg === "rgb(0, 0, 0)", "Canvas background is pure black #000000 (got " + bodyBg + ")");
+                    const firstCard = document.querySelector(".ler-card");
+                    assert(Boolean(firstCard && getComputedStyle(firstCard).borderTopLeftRadius === "22px"), "Liquid Glass card radius is 22px");
+                    const primaryBtn = document.querySelector(".ler-btn-primary");
+                    assert(Boolean(primaryBtn && parseFloat(getComputedStyle(primaryBtn).borderTopLeftRadius) >= 999), "Tactile Bevel primary button is full-pill");
+                    const firstInput = document.querySelector(".ler-input");
+                    assert(Boolean(firstInput && getComputedStyle(firstInput).borderTopLeftRadius === "14px"), "Inner input radius is 14px");
+                    firstCard.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 120, clientY: 60 }));
+                    assert(Boolean(firstCard.style.getPropertyValue("--mx") && firstCard.style.getPropertyValue("--my")), "Cursor halo sets --mx/--my on pointermove");
+
                     return checks;
                 })();
             `);
@@ -333,6 +351,74 @@ function runQaSmokeChecks(win) {
             if (consoleErrors.length > 0) {
                 console.error("[E2E FAIL] Console errors observed:", consoleErrors);
             }
+            isQuitting = true;
+            app.exit(1);
+        }
+    });
+}
+
+function runScreenshotCapture(win, targetDir) {
+    win.webContents.once("did-finish-load", async () => {
+        try {
+            fs.mkdirSync(targetDir, { recursive: true });
+            await new Promise((r) => setTimeout(r, 450));
+            win.setContentSize(500, 760);
+            await win.webContents.executeJavaScript(`
+                (() => {
+                    const p2p = document.getElementById("badge-p2p");
+                    const rem = document.getElementById("badge-remote");
+                    rem.textContent = "Serveur distant : Connecté";
+                    rem.className = "ler-badge badge online";
+                    p2p.textContent = "P2P Direct (LAN) • Android";
+                    p2p.className = "ler-badge badge online";
+                    document.getElementById("np-title").textContent = "Midnight City";
+                    document.getElementById("np-artist").textContent = "M83 — YouTube Music";
+                    document.getElementById("np-audio-stat").textContent = "Audio P2P LAN • Opus 128 kbps • Tampon 240/250 ms • 0 coupure(s)";
+                    const card = document.querySelector(".ler-card");
+                    if (card) { card.style.setProperty("--mx", "34%"); card.style.setProperty("--my", "42%"); }
+                    const list = document.getElementById("trusted-list");
+                    list.innerHTML = '<li class="ler-well trusted-item"><span class="trusted-item-label">Android Phone (8f3a1c2d…)</span><button type="button" class="ler-btn ler-btn-danger ler-btn-sm">Révoquer</button></li>';
+                })();
+            `);
+            await new Promise((r) => setTimeout(r, 300));
+            const imgDesktop = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(targetDir, "pc-agent-demo.png"), imgDesktop.toPNG());
+
+            await win.webContents.executeJavaScript(`
+                (async () => {
+                    document.getElementById("btn-show-qr").click();
+                    const img = document.getElementById("qr-image");
+                    const skel = document.getElementById("qr-skeleton");
+                    const deadline = Date.now() + 6000;
+                    while (Date.now() < deadline) {
+                        if (skel.classList.contains("hidden") && !img.classList.contains("hidden") && img.complete && img.naturalWidth >= 200) {
+                            break;
+                        }
+                        await new Promise((r) => setTimeout(r, 80));
+                    }
+                    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                    return {
+                        skelHidden: skel.classList.contains("hidden"),
+                        imgW: img.naturalWidth,
+                        errText: document.getElementById("qr-error").textContent
+                    };
+                })()
+            `).then((st) => console.log("[CAPTURE QR STATE]", JSON.stringify(st)));
+            await new Promise((r) => setTimeout(r, 200));
+            const imgQr = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(targetDir, "pc-agent-qr.png"), imgQr.toPNG());
+
+            await win.webContents.executeJavaScript(`document.getElementById("btn-close-qr").click();`);
+            win.setContentSize(390, 780);
+            await new Promise((r) => setTimeout(r, 350));
+            const imgMobile = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(targetDir, "pc-agent-mobile.png"), imgMobile.toPNG());
+
+            console.log("[CAPTURE OK] Saved screenshots to", targetDir);
+            isQuitting = true;
+            app.quit();
+        } catch (err) {
+            console.error("[CAPTURE FAIL]", err);
             isQuitting = true;
             app.exit(1);
         }
@@ -489,7 +575,7 @@ function setupIpc() {
     });
 }
 
-const gotSingleInstanceLock = qaSmokeMode ? true : app.requestSingleInstanceLock();
+const gotSingleInstanceLock = (qaSmokeMode || Boolean(captureDir)) ? true : app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
     app.quit();
 } else {
@@ -499,7 +585,7 @@ if (!gotSingleInstanceLock) {
 
     app.whenReady().then(async () => {
         loadConfig();
-        if (qaSmokeMode) {
+        if (qaSmokeMode || captureDir) {
             config.localApiPort = 0;
             config.lanSignalPort = 0;
         }
@@ -562,7 +648,7 @@ if (!gotSingleInstanceLock) {
 
         const appIcon = createTrayIcon();
         createWindow(appIcon);
-        if (!qaSmokeMode) setupTray(appIcon);
+        if (!qaSmokeMode && !captureDir) setupTray(appIcon);
     });
 }
 

@@ -80,16 +80,45 @@
     const elBtnShowQr = document.getElementById("btn-show-qr");
     const elQrModal = document.getElementById("qr-modal");
     const elQrImage = document.getElementById("qr-image");
+    const elQrSkeleton = document.getElementById("qr-skeleton");
     const elQrError = document.getElementById("qr-error");
+    const elBtnRetryQr = document.getElementById("btn-retry-qr");
     const elBtnCloseQr = document.getElementById("btn-close-qr");
+    const elToastHost = document.getElementById("ler-toast-host");
     const elInputOpenAtLogin = document.getElementById("input-open-at-login");
     const elInputTurnUrl = document.getElementById("input-turn-url");
     const elInputTurnUser = document.getElementById("input-turn-user");
     const elInputTurnPass = document.getElementById("input-turn-pass");
 
+    function initLerCursorHalo(root = document) {
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
+        root.addEventListener("pointermove", (e) => {
+            const target = e.target;
+            if (!target || typeof target.closest !== "function") return;
+            const card = target.closest(".ler-card");
+            if (!card) return;
+            const rect = card.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            card.style.setProperty("--mx", `${((e.clientX - rect.left) / rect.width) * 100}%`);
+            card.style.setProperty("--my", `${((e.clientY - rect.top) / rect.height) * 100}%`);
+        });
+    }
+
+    function showToast(message, variant = "emerald") {
+        if (!elToastHost || !message) return;
+        const toast = document.createElement("div");
+        toast.className = variant === "danger" ? "ler-toast is-danger" : "ler-toast";
+        toast.textContent = message;
+        elToastHost.appendChild(toast);
+        setTimeout(() => {
+            toast.remove();
+        }, 2600);
+    }
+
     function setBadge(el, text, state) {
         el.textContent = text;
-        el.className = `badge ${state}`;
+        el.className = `ler-badge badge ${state}`;
     }
 
     function base64ToArrayBuffer(b64) {
@@ -563,23 +592,32 @@
         const list = (config && config.trustedDevices) || [];
         if (list.length === 0) {
             const li = document.createElement("li");
-            li.className = "muted";
-            li.textContent = "Aucun appareil mémorisé (approbation demandée à chaque connexion).";
+            li.className = "ler-well ler-empty-state";
+            const iconWrap = document.createElement("span");
+            iconWrap.className = "ler-empty-icon";
+            iconWrap.setAttribute("aria-hidden", "true");
+            iconWrap.innerHTML = `<svg class="ler-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+            const text = document.createElement("span");
+            text.textContent = "Aucun appareil mémorisé (approbation demandée à chaque connexion).";
+            li.appendChild(iconWrap);
+            li.appendChild(text);
             elTrustedList.appendChild(li);
             return;
         }
         for (const dev of list) {
             const li = document.createElement("li");
-            li.className = "trusted-item";
+            li.className = "ler-well trusted-item";
             const span = document.createElement("span");
+            span.className = "trusted-item-label";
             span.textContent = `${dev.deviceName} (${dev.deviceId.slice(0, 8)}…)`;
             const btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "btn danger small";
+            btn.className = "ler-btn ler-btn-danger ler-btn-sm";
             btn.textContent = "Révoquer";
             btn.addEventListener("click", async () => {
                 config.trustedDevices = await api.revokeDevice(dev.deviceId);
                 renderTrustedDevices();
+                showToast(`Appareil révoqué : ${dev.deviceName}`);
             });
             li.appendChild(span);
             li.appendChild(btn);
@@ -939,35 +977,60 @@
     document.getElementById("btn-approve-once").addEventListener("click", () => handleApprovalDecision(true, false));
     document.getElementById("btn-approve-trust").addEventListener("click", () => handleApprovalDecision(true, true));
     document.getElementById("btn-deny").addEventListener("click", () => handleApprovalDecision(false, false));
-    document.getElementById("btn-disconnect-p2p").addEventListener("click", () => closePeerConnection(true));
+    document.getElementById("btn-disconnect-p2p").addEventListener("click", () => {
+        closePeerConnection(true);
+        showToast("Session audio fermée.");
+    });
 
     elBtnCopySecret.addEventListener("click", async () => {
         const ok = await api.copySecret();
         const prev = elBtnCopySecret.textContent;
         elBtnCopySecret.textContent = ok ? "Copié !" : "Vide";
+        showToast(ok ? "Clé d'appairage copiée." : "Aucune clé à copier.", ok ? "emerald" : "danger");
         setTimeout(() => { elBtnCopySecret.textContent = prev; }, 1200);
     });
 
-    elBtnShowQr.addEventListener("click", async () => {
-        const res = await api.generatePairingQr();
+    async function openQrModal() {
         const qrFrame = elQrImage.closest(".qr-frame");
-        if (res && res.ok && res.dataUrl) {
-            elQrImage.src = res.dataUrl;
-            elQrImage.classList.remove("hidden");
-            if (qrFrame) qrFrame.classList.remove("hidden");
-            elQrError.classList.add("hidden");
-        } else {
-            elQrImage.classList.add("hidden");
-            if (qrFrame) qrFrame.classList.add("hidden");
-            elQrError.textContent = (res && res.error) || "Impossible de générer le QR Code.";
-            elQrError.classList.remove("hidden");
-        }
         elQrModal.classList.remove("hidden");
-    });
+        elQrError.classList.add("hidden");
+        if (elBtnRetryQr) elBtnRetryQr.classList.add("hidden");
+        if (qrFrame) qrFrame.classList.add("hidden");
+        if (elQrSkeleton) elQrSkeleton.classList.remove("hidden");
+
+        try {
+            const res = await api.generatePairingQr();
+            if (elQrSkeleton) elQrSkeleton.classList.add("hidden");
+            if (res && res.ok && res.dataUrl) {
+                elQrImage.src = res.dataUrl;
+                elQrImage.classList.remove("hidden");
+                if (qrFrame) qrFrame.classList.remove("hidden");
+            } else {
+                elQrImage.classList.add("hidden");
+                elQrError.textContent = (res && res.error) || "Impossible de générer le QR Code.";
+                elQrError.classList.remove("hidden");
+                if (elBtnRetryQr) elBtnRetryQr.classList.remove("hidden");
+            }
+        } catch {
+            if (elQrSkeleton) elQrSkeleton.classList.add("hidden");
+            elQrImage.classList.add("hidden");
+            elQrError.textContent = "Erreur inattendue lors de la génération du QR Code.";
+            elQrError.classList.remove("hidden");
+            if (elBtnRetryQr) elBtnRetryQr.classList.remove("hidden");
+        }
+    }
+
+    elBtnShowQr.addEventListener("click", openQrModal);
+    if (elBtnRetryQr) elBtnRetryQr.addEventListener("click", openQrModal);
 
     elBtnCloseQr.addEventListener("click", () => elQrModal.classList.add("hidden"));
     elQrModal.addEventListener("click", (ev) => {
         if (ev.target === elQrModal) elQrModal.classList.add("hidden");
+    });
+    document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && !elQrModal.classList.contains("hidden")) {
+            elQrModal.classList.add("hidden");
+        }
     });
 
     if (elModePhoneToPc) {
@@ -1035,7 +1098,10 @@
         });
         reconnectDelay = 1500;
         connectSignal();
+        showToast("Configuration enregistrée.");
     });
+
+    initLerCursorHalo(document);
 
     (async () => {
         config = await api.getConfig();

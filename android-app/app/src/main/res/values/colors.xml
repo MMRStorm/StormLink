@@ -1,12 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sl_bg">#1E1F22</color>
-    <color name="sl_surface">#2B2D31</color>
-    <color name="sl_surface_alt">#313338</color>
-    <color name="sl_text">#F2F3F5</color>
-    <color name="sl_muted">#B5BAC1</color>
-    <color name="sl_brand">#5865F2</color>
-    <color name="sl_green">#23A55A</color>
-    <color name="sl_red">#DA373C</color>
-    <color name="sl_amber">#F0B232</color>
+    <!-- Ler DA — Cyber Liquid Emerald (source: resources/tokens.json) -->
+    <color name="ler_bg">#000000</color>
+    <color name="ler_surface_solid">#0B0D0C</color>
+    <color name="ler_surface_glass">#0CFFFFFF</color>
+    <color name="ler_border">#29FFFFFF</color>
+    <color name="ler_border_strong">#3DFFFFFF</color>
+    <color name="ler_text">#F5F7F6</color>
+    <color name="ler_text_muted">#98A29C</color>
+    <color name="ler_accent">#10B981</color>
+    <color name="ler_accent_bright">#18CF92</color>
+    <color name="ler_accent_deep">#0B9668</color>
+    <color name="ler_accent_ink">#02120B</color>
+    <color name="ler_danger">#EF4444</color>
+    <color name="ler_danger_text">#FCA5A5</color>
+    <color name="ler_warning">#F59E0B</color>
+
+    <!-- Backward-compatible StormLink aliases mapped to Ler DA -->
+    <color name="sl_bg">@color/ler_bg</color>
+    <color name="sl_surface">@color/ler_surface_solid</color>
+    <color name="sl_surface_alt">#151917</color>
+    <color name="sl_text">@color/ler_text</color>
+    <color name="sl_muted">@color/ler_text_muted</color>
+    <color name="sl_brand">@color/ler_accent</color>
+    <color name="sl_green">@color/ler_accent</color>
+    <color name="sl_red">@color/ler_danger</color>
+    <color name="sl_amber">@color/ler_warning</color>
 </resources>

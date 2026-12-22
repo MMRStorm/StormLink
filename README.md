@@ -26,9 +26,9 @@
 
 | Dossier | Rôle |
 | :--- | :--- |
-| `pc-agent/` | Application Windows v2.1 (Electron 35 sandboxé, sélecteur 3 modes en 1 clic, capture audio Windows WASAPI loopback, tampon anti-coupures `60–1000 ms`, clé auto-générée + QR Code, LAN direct `:26539`, API BetterDiscord `:26538`, tests E2E) |
-| `android-app/` | Application Android Kotlin v2.1 (`io.github.mmrstorm.stormlink`, `minSdk 29`, edge-to-edge safe area, détection média renforcée + fallback notifications compatible ROMs OEM agressives, lecteur audio PC Opus/ADPCM, auto-updater GitHub Releases) |
-| `discord-plugin/` | Plugin BetterDiscord `StormLinkControls.plugin.js` v2.1 (filtrage lecteurs musique uniquement, file d'attente, raccourcis playlists, paroles synchronisées, statut Discord local) |
+| `pc-agent/` | Application Windows v2.2 (Electron 35 sandboxé, interface sombre émeraude, sélecteur 3 modes en 1 clic, capture audio Windows WASAPI loopback, tampon anti-coupures `60–1000 ms`, clé auto-générée + QR Code, LAN direct `:26539`, API BetterDiscord `:26538`, tests E2E) |
+| `android-app/` | Application Android Kotlin v2.2 (`io.github.mmrstorm.stormlink`, `minSdk 29`, interface sombre émeraude, edge-to-edge safe area, détection média renforcée + fallback notifications compatible ROMs OEM agressives et lecteurs moddés, lecteur audio PC Opus/ADPCM, auto-updater GitHub Releases) |
+| `discord-plugin/` | Plugin BetterDiscord `StormLinkControls.plugin.js` v2.1.1 (filtrage lecteurs musique uniquement + support des lecteurs moddés, file d'attente, raccourcis playlists, paroles synchronisées, statut Discord local) |
 | `signal-server/` | Serveur de signalisation WebSocket ultra-léger **optionnel** (Node 20+, port `8090`, `MemoryMax=80M`) + relais bidirectionnel CGNAT pour la 5G / hors Wi-Fi (VPS, Docker, NAS ou mini-PC) |
 
 ## Installation rapide
@@ -46,6 +46,7 @@ Clique **QR Code** dès l'ouverture — aucune configuration manuelle nécessair
 ### 2. Application Android (`android-app/`)
 1. Installe `StormLink-vX.Y.Z.apk` depuis la Release GitHub (les futures mises à jour se font en 1 clic directement dans l'application).
 2. Autorise l'**Accès aux notifications** pour la détection des morceaux et contrôles musique.
+   - *Android 13+ (si « Paramètre restreint » s'affiche)* : appui long sur l'icône **StormLink** → **Infos sur l'appli** → menu `⋮` (ou bas de page selon la ROM) → **Autoriser les paramètres restreints**, puis réactive l'accès aux notifications.
 3. Scanne le QR Code affiché dans **StormLink PC**, puis choisis le mode en 1 clic :
    - **Tel → PC** (Audio + Contrôles Discord)
    - **PC → Tel** (Écouter le PC sur le téléphone, solo)
@@ -60,6 +61,11 @@ Déploie sur n'importe quel serveur Node 20+ (VPS, Docker, NAS ou mini-PC) :
 1. Copie `signal-server/` dans `/opt/stormlink-signal` et crée `.env` depuis `.env.example` avec `SIGNAL_SECRET` généré via `openssl rand -hex 32`.
 2. Lance `npm install --omit=dev` puis active `stormlink-signal.service` (port `8090`).
 3. Expose-le en `wss://...` via reverse proxy ou tunnel HTTPS, puis renseigne cette URL et le même `SIGNAL_SECRET` dans **StormLink PC** et scanne le nouveau QR Code.
+
+## Confidentialité & Marques tierces
+- **Confidentialité & réseau** : StormLink ne contient aucune télémétrie, aucun analytics ni cookie. Les flux audio, clés d'appairage et préférences restent localement sur vos appareils (Wi-Fi direct P2P chiffré). Le serveur `signal-server/` est strictement optionnel et auto-hébergé par l'utilisateur.
+- **Marques tierces** : StormLink est un projet indépendant non affilié, non sponsorisé et non approuvé par Google (YouTube Music / Android), Spotify, Deezer, Discord, BetterDiscord ou Microsoft (Windows).
+- **Licences tierces** : voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 Distribué sous licence [MIT](LICENSE).

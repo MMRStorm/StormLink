@@ -4,7 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Crisp geometric waveform bars in Ler DA Emerald -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,28c-14.36,0 -26,11.64 -26,26s11.64,26 26,26 26,-11.64 26,-26 -11.64,-26 -26,-26zM47,65V43l19,11 -19,11z" />
+        android:strokeColor="#10B981"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M30,48L30,60" />
+    <path
+        android:strokeColor="#10B981"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M42,39L42,69" />
+    <path
+        android:strokeColor="#18CF92"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M54,30L54,78" />
+    <path
+        android:strokeColor="#10B981"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M66,39L66,69" />
+    <path
+        android:strokeColor="#10B981"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M78,46L78,62" />
 </vector>
