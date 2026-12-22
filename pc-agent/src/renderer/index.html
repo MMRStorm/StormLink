@@ -36,6 +36,26 @@
             </div>
         </header>
 
+        <section id="update-banner" class="ler-card ler-section-card ler-update-banner hidden" role="status" aria-live="polite">
+            <div class="ler-kicker">MISE À JOUR DISPONIBLE</div>
+            <h2 id="update-banner-title" class="ler-section-title">Nouvelle version disponible</h2>
+            <p id="update-banner-notes" class="ler-muted ler-update-notes"></p>
+            <div id="update-progress-wrap" class="ler-update-progress hidden">
+                <div class="ler-progress-track">
+                    <div id="update-progress-fill" class="ler-progress-fill" style="width: 0%"></div>
+                </div>
+                <span id="update-progress-label" class="ler-mono ler-update-progress-label">0%</span>
+            </div>
+            <label id="update-plugin-row" class="ler-well ler-check-row hidden">
+                <input id="input-update-bd-plugin" type="checkbox" checked>
+                <span>Mettre aussi à jour le plugin BetterDiscord (StormLinkControls)</span>
+            </label>
+            <div class="ler-btn-row">
+                <button id="btn-install-update" type="button" class="ler-btn ler-btn-primary">Télécharger &amp; Installer</button>
+                <button id="btn-open-release" type="button" class="ler-btn ler-btn-secondary">Voir sur GitHub</button>
+            </div>
+        </section>
+
         <section id="approval-banner" class="ler-card ler-section-card ler-approval hidden" role="alertdialog" aria-labelledby="approval-title">
             <div class="ler-kicker">CONNEXION ENTRANTE</div>
             <h2 id="approval-title" class="ler-heading ler-approval-title">Demande de connexion entrante</h2>
@@ -169,6 +189,23 @@
                 </div>
             </div>
             <ul id="trusted-list" class="ler-trusted-list"></ul>
+        </section>
+
+        <section class="ler-card ler-section-card">
+            <div class="ler-section-head">
+                <div>
+                    <div class="ler-kicker">VERSION &amp; MISES À JOUR</div>
+                    <h2 class="ler-section-title">À propos de StormLink PC</h2>
+                </div>
+            </div>
+            <div class="ler-well ler-version-well">
+                <span id="app-version-label" class="ler-mono ler-version-title">StormLink PC</span>
+                <span id="app-install-mode" class="ler-badge ler-badge-neutral">Source</span>
+            </div>
+            <div class="ler-update-footer">
+                <button id="btn-check-updates" type="button" class="ler-btn ler-btn-secondary">Vérifier les mises à jour</button>
+                <span id="update-status" class="ler-muted ler-update-status"></span>
+            </div>
         </section>
     </div>
 

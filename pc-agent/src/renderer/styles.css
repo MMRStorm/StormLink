@@ -183,6 +183,88 @@ body {
 }
 
 /* --------------------------------------------------------------------------
+   Bannière & carte de mise à jour (Ler DA)
+   -------------------------------------------------------------------------- */
+.ler-update-banner {
+  border-color: rgba(var(--ler-accent-rgb), 0.48);
+  background: linear-gradient(
+    155deg,
+    rgba(var(--ler-accent-rgb), 0.14) 0%,
+    rgba(8, 16, 12, 0.90) 65%
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ler-update-notes {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: pre-line;
+  max-height: 84px;
+  overflow: hidden;
+}
+
+.ler-update-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ler-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--ler-radius-btn);
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.ler-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ler-accent-deep) 0%, var(--ler-accent) 60%, var(--ler-accent-bright) 100%);
+  transition: width 160ms ease;
+}
+
+.ler-update-progress-label {
+  min-width: 44px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ler-accent-bright);
+}
+
+.ler-version-well {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  margin-bottom: 12px;
+}
+
+.ler-version-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ler-text);
+}
+
+.ler-update-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ler-update-status {
+  font-size: 12px;
+  flex: 1;
+  min-width: 140px;
+}
+
+/* --------------------------------------------------------------------------
    Bannière d'approbation entrante
    -------------------------------------------------------------------------- */
 .ler-approval {

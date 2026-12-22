@@ -26,7 +26,7 @@
 
 | Dossier | Rôle |
 | :--- | :--- |
-| `pc-agent/` | Application Windows v2.2 (Electron 35 sandboxé, interface sombre émeraude, sélecteur 3 modes en 1 clic, capture audio Windows WASAPI loopback, tampon anti-coupures `60–1000 ms`, clé auto-générée + QR Code, LAN direct `:26539`, API BetterDiscord `:26538`, tests E2E) |
+| `pc-agent/` | Application Windows v2.3 (Electron 35 sandboxé, interface sombre émeraude, auto-updater GitHub Releases avec vérification SHA-256 + synchro plugin BetterDiscord, sélecteur 3 modes en 1 clic, capture audio Windows WASAPI loopback, tampon anti-coupures `60–1000 ms`, clé auto-générée + QR Code, LAN direct `:26539`, API BetterDiscord `:26538`, tests E2E) |
 | `android-app/` | Application Android Kotlin v2.2 (`io.github.mmrstorm.stormlink`, `minSdk 29`, interface sombre émeraude, edge-to-edge safe area, détection média renforcée + fallback notifications compatible ROMs OEM agressives et lecteurs moddés, lecteur audio PC Opus/ADPCM, auto-updater GitHub Releases) |
 | `discord-plugin/` | Plugin BetterDiscord `StormLinkControls.plugin.js` v2.1.1 (filtrage lecteurs musique uniquement + support des lecteurs moddés, file d'attente, raccourcis playlists, paroles synchronisées, statut Discord local) |
 | `signal-server/` | Serveur de signalisation WebSocket ultra-léger **optionnel** (Node 20+, port `8090`, `MemoryMax=80M`) + relais bidirectionnel CGNAT pour la 5G / hors Wi-Fi (VPS, Docker, NAS ou mini-PC) |

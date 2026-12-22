@@ -159,7 +159,7 @@ class LanDiscoveryAndSignalServer {
             const url = new URL(req.url, "http://localhost");
             if (req.method === "GET" && url.pathname === "/health") {
                 res.writeHead(200, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ ok: true, mode: "lan", service: "stormlink", version: "2.2.0" }));
+                res.end(JSON.stringify({ ok: true, mode: "lan", service: "stormlink", version: "2.3.0" }));
                 return;
             }
             res.writeHead(404);
@@ -360,7 +360,7 @@ class LanDiscoveryAndSignalServer {
                     service: "stormlink",
                     wsPort: this.port,
                     deviceName: this.deviceName,
-                    version: "2.2.0"
+                    version: "2.3.0"
                 }), "utf8");
                 this.udpSocket.send(reply, 0, reply.length, rinfo.port, rinfo.address, () => {});
             });

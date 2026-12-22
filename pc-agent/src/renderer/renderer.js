@@ -85,10 +85,160 @@
     const elBtnRetryQr = document.getElementById("btn-retry-qr");
     const elBtnCloseQr = document.getElementById("btn-close-qr");
     const elToastHost = document.getElementById("ler-toast-host");
+    const elUpdateBanner = document.getElementById("update-banner");
+    const elUpdateBannerTitle = document.getElementById("update-banner-title");
+    const elUpdateBannerNotes = document.getElementById("update-banner-notes");
+    const elUpdateProgressWrap = document.getElementById("update-progress-wrap");
+    const elUpdateProgressFill = document.getElementById("update-progress-fill");
+    const elUpdateProgressLabel = document.getElementById("update-progress-label");
+    const elUpdatePluginRow = document.getElementById("update-plugin-row");
+    const elInputUpdateBdPlugin = document.getElementById("input-update-bd-plugin");
+    const elBtnInstallUpdate = document.getElementById("btn-install-update");
+    const elBtnOpenRelease = document.getElementById("btn-open-release");
+    const elAppVersionLabel = document.getElementById("app-version-label");
+    const elAppInstallMode = document.getElementById("app-install-mode");
+    const elBtnCheckUpdates = document.getElementById("btn-check-updates");
+    const elUpdateStatus = document.getElementById("update-status");
     const elInputOpenAtLogin = document.getElementById("input-open-at-login");
     const elInputTurnUrl = document.getElementById("input-turn-url");
     const elInputTurnUser = document.getElementById("input-turn-user");
     const elInputTurnPass = document.getElementById("input-turn-pass");
+
+    let latestUpdateInfo = null;
+    let isCheckingUpdate = false;
+    let isInstallingUpdate = false;
+
+    const INSTALL_MODE_LABELS = {
+        portable: "Portable",
+        git: "Git / Dev",
+        source: "Source"
+    };
+
+    function formatUpdateActionLabel(installMode, version) {
+        if (installMode === "portable") {
+            return `Mettre à jour & Redémarrer (v${version})`;
+        }
+        return `Télécharger v${version} (portable)`;
+    }
+
+    async function runUpdateCheck({ silent = false } = {}) {
+        if (!api || typeof api.checkForUpdates !== "function" || isCheckingUpdate || isInstallingUpdate) return;
+        isCheckingUpdate = true;
+        if (elBtnCheckUpdates) elBtnCheckUpdates.disabled = true;
+        if (!silent && elUpdateStatus) {
+            elUpdateStatus.textContent = "Vérification sur GitHub Releases…";
+        }
+
+        try {
+            const res = await api.checkForUpdates();
+            if (!res || !res.ok) {
+                if (!silent && elUpdateStatus) {
+                    elUpdateStatus.textContent = (res && res.error) || "Impossible de vérifier les mises à jour.";
+                }
+                if (!silent) showToast((res && res.error) || "Échec de la vérification.", "danger");
+                return;
+            }
+
+            if (elAppInstallMode && res.installMode) {
+                elAppInstallMode.textContent = INSTALL_MODE_LABELS[res.installMode] || "Source";
+            }
+
+            if (res.hasUpdate) {
+                latestUpdateInfo = res;
+                if (elUpdateBannerTitle) {
+                    elUpdateBannerTitle.textContent = `StormLink PC v${res.latestVersion} est disponible`;
+                }
+                if (elUpdateBannerNotes) {
+                    const notes = (res.releaseNotes || "").trim();
+                    elUpdateBannerNotes.textContent = notes || "Nouvelle version disponible sur GitHub Releases.";
+                }
+                if (elBtnInstallUpdate) {
+                    elBtnInstallUpdate.textContent = formatUpdateActionLabel(res.installMode, res.latestVersion);
+                    elBtnInstallUpdate.disabled = false;
+                }
+                if (elUpdatePluginRow) {
+                    const showPluginOpt = Boolean(res.betterDiscordPluginInstalled && res.pluginAsset);
+                    elUpdatePluginRow.classList.toggle("hidden", !showPluginOpt);
+                }
+                if (elUpdateBanner) elUpdateBanner.classList.remove("hidden");
+                if (elUpdateStatus) {
+                    elUpdateStatus.textContent = `Mise à jour v${res.latestVersion} prête (actuelle : v${res.currentVersion}).`;
+                }
+                if (!silent) showToast(`Mise à jour v${res.latestVersion} disponible.`);
+            } else {
+                latestUpdateInfo = null;
+                if (elUpdateBanner) elUpdateBanner.classList.add("hidden");
+                if (elUpdateStatus) {
+                    elUpdateStatus.textContent = `À jour (v${res.currentVersion}).`;
+                }
+                if (!silent) showToast(`Déjà sur la dernière version (v${res.currentVersion}).`);
+            }
+        } catch {
+            if (!silent && elUpdateStatus) {
+                elUpdateStatus.textContent = "Erreur lors de la vérification GitHub.";
+            }
+        } finally {
+            isCheckingUpdate = false;
+            if (elBtnCheckUpdates) elBtnCheckUpdates.disabled = false;
+        }
+    }
+
+    async function runUpdateInstall() {
+        if (!api || typeof api.installUpdate !== "function" || isInstallingUpdate || !latestUpdateInfo) return;
+        isInstallingUpdate = true;
+        if (elBtnInstallUpdate) elBtnInstallUpdate.disabled = true;
+        if (elBtnCheckUpdates) elBtnCheckUpdates.disabled = true;
+        if (elUpdateProgressWrap) elUpdateProgressWrap.classList.remove("hidden");
+        if (elUpdateProgressFill) elUpdateProgressFill.style.width = "0%";
+        if (elUpdateProgressLabel) elUpdateProgressLabel.textContent = "0%";
+        if (elUpdateStatus) elUpdateStatus.textContent = "Préparation de la mise à jour…";
+
+        try {
+            const updatePlugin = Boolean(
+                elUpdatePluginRow &&
+                !elUpdatePluginRow.classList.contains("hidden") &&
+                elInputUpdateBdPlugin &&
+                elInputUpdateBdPlugin.checked
+            );
+            const res = await api.installUpdate({ updateDiscordPlugin: updatePlugin });
+            if (!res || !res.ok) {
+                const suffix = res && res.pluginUpdated ? " (plugin BetterDiscord mis à jour)" : "";
+                const msg = ((res && res.error) || "Échec du téléchargement de la mise à jour.") + suffix;
+                if (elUpdateStatus) elUpdateStatus.textContent = msg;
+                if (elBtnInstallUpdate) elBtnInstallUpdate.textContent = "Réessayer";
+                showToast(msg, "danger");
+                return;
+            }
+
+            if (res.action === "restarting") {
+                if (elUpdateStatus) elUpdateStatus.textContent = "Redémarrage pour appliquer la mise à jour…";
+                showToast("Mise à jour vérifiée — redémarrage…");
+                return;
+            }
+
+            if (res.action === "downloaded") {
+                const suffix = res.pluginUpdated ? " (+ plugin BetterDiscord mis à jour)" : "";
+                if (elUpdateStatus) elUpdateStatus.textContent = `Téléchargée dans Téléchargements${suffix}.`;
+                showToast(`v${latestUpdateInfo.latestVersion} téléchargée${suffix}.`);
+                if (elBtnInstallUpdate) {
+                    elBtnInstallUpdate.textContent = formatUpdateActionLabel(latestUpdateInfo.installMode, latestUpdateInfo.latestVersion);
+                }
+                return;
+            }
+
+            if (res.action === "open_release" && res.releaseUrl) {
+                await api.openReleasePage(res.releaseUrl);
+                if (elUpdateStatus) elUpdateStatus.textContent = res.message || "Ouverture de GitHub Releases.";
+            }
+        } catch {
+            if (elUpdateStatus) elUpdateStatus.textContent = "Erreur inattendue pendant la mise à jour.";
+            showToast("Échec de la mise à jour.", "danger");
+        } finally {
+            isInstallingUpdate = false;
+            if (elBtnInstallUpdate) elBtnInstallUpdate.disabled = false;
+            if (elBtnCheckUpdates) elBtnCheckUpdates.disabled = false;
+        }
+    }
 
     function initLerCursorHalo(root = document) {
         if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1101,10 +1251,51 @@
         showToast("Configuration enregistrée.");
     });
 
+    if (elBtnCheckUpdates) {
+        elBtnCheckUpdates.addEventListener("click", () => runUpdateCheck({ silent: false }));
+    }
+    if (elBtnInstallUpdate) {
+        elBtnInstallUpdate.addEventListener("click", runUpdateInstall);
+    }
+    if (elBtnOpenRelease) {
+        elBtnOpenRelease.addEventListener("click", () => {
+            if (api && typeof api.openReleasePage === "function") {
+                api.openReleasePage(latestUpdateInfo ? latestUpdateInfo.releaseUrl : "");
+            }
+        });
+    }
+    if (api && typeof api.onUpdateProgress === "function") {
+        api.onUpdateProgress((payload) => {
+            if (!payload || typeof payload !== "object") return;
+            const pct = Math.max(0, Math.min(100, Number(payload.percent) || 0));
+            if (elUpdateProgressWrap) elUpdateProgressWrap.classList.remove("hidden");
+            if (elUpdateProgressFill) elUpdateProgressFill.style.width = `${pct}%`;
+            if (elUpdateProgressLabel) elUpdateProgressLabel.textContent = `${pct}%`;
+            if (payload.message && elUpdateStatus) {
+                elUpdateStatus.textContent = payload.message;
+            }
+        });
+    }
+    if (api && typeof api.onTriggerUpdateCheck === "function") {
+        api.onTriggerUpdateCheck(() => runUpdateCheck({ silent: false }));
+    }
+
     initLerCursorHalo(document);
 
     (async () => {
         config = await api.getConfig();
+        if (api && typeof api.getAppInfo === "function") {
+            const info = await api.getAppInfo();
+            if (elAppVersionLabel && info && info.version) {
+                elAppVersionLabel.textContent = `StormLink PC v${info.version}`;
+            }
+            if (elAppInstallMode && info && info.installMode) {
+                elAppInstallMode.textContent = INSTALL_MODE_LABELS[info.installMode] || "Source";
+            }
+            if (info && !info.disableAutoUpdateCheck) {
+                setTimeout(() => runUpdateCheck({ silent: true }), 2500);
+            }
+        }
         elInputUrl.value = config.signalUrl || "";
         elInputSecret.value = config.signalSecret || "";
         elInputTurnUrl.value = config.turnUrl || "";

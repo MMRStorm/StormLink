@@ -5,10 +5,21 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
-const { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, Menu, nativeImage, session, Tray } = require("electron");
+const { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, Menu, nativeImage, session, shell, Tray } = require("electron");
 const QRCode = require("qrcode");
+const pkg = require("../package.json");
 const { LocalDiscordApiServer } = require("./local-api");
 const { LanDiscoveryAndSignalServer } = require("./lan-server");
+const {
+    detectInstallContext,
+    findBetterDiscordPluginPath,
+    checkLatestRelease,
+    downloadAssetToFile,
+    syncBetterDiscordPlugin,
+    installPortableUpdate,
+    isAllowedReleasePageUrl,
+    sanitizeExeAssetName
+} = require("./pc-updater");
 
 const DEFAULT_CONFIG = {
     deviceId: "",
@@ -36,6 +47,8 @@ let lanServer = null;
 let config = null;
 let isQuitting = false;
 let loopbackMuteLocal = false;
+let lastUpdateCheck = null;
+let isUpdating = false;
 const startHidden = process.argv.includes("--hidden");
 const qaSmokeMode = process.argv.includes("--qa-smoke");
 const captureArg = process.argv.find((a) => a.startsWith("--capture-screenshots="));
@@ -192,6 +205,7 @@ function createWindow(icon) {
             preload: path.join(__dirname, "preload.js"),
             contextIsolation: true,
             nodeIntegration: false,
+            sandbox: true,
             backgroundThrottling: false
         }
     });
@@ -322,6 +336,14 @@ function runQaSmokeChecks(win) {
                     firstCard.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 120, clientY: 60 }));
                     assert(Boolean(firstCard.style.getPropertyValue("--mx") && firstCard.style.getPropertyValue("--my")), "Cursor halo sets --mx/--my on pointermove");
 
+                    // 8. PC Auto-Updater IPC & UI contract checks
+                    const appInfo = await window.stormLink.getAppInfo();
+                    assert(Boolean(appInfo && typeof appInfo.version === "string" && appInfo.disableAutoUpdateCheck === true), "getAppInfo returns version and disables offline startup check");
+                    const versionLabel = document.getElementById("app-version-label");
+                    assert(Boolean(versionLabel && versionLabel.textContent.includes("StormLink PC v")), "Version card displays current PC version (" + (versionLabel ? versionLabel.textContent : "missing") + ")");
+                    const btnCheckUpdates = document.getElementById("btn-check-updates");
+                    assert(Boolean(btnCheckUpdates && parseFloat(getComputedStyle(btnCheckUpdates).borderTopLeftRadius) >= 999), "Check updates button exists and is full-pill");
+
                     return checks;
                 })();
             `);
@@ -414,6 +436,34 @@ function runScreenshotCapture(win, targetDir) {
             const imgMobile = await win.webContents.capturePage();
             fs.writeFileSync(path.join(targetDir, "pc-agent-mobile.png"), imgMobile.toPNG());
 
+            await win.webContents.executeJavaScript(`
+                (() => {
+                    const banner = document.getElementById("update-banner");
+                    document.getElementById("update-banner-title").textContent = "StormLink PC v2.4.0 est disponible";
+                    document.getElementById("update-banner-notes").textContent = "Correctifs audio et amélioration du tampon anti-coupures.";
+                    document.getElementById("update-progress-wrap").classList.remove("hidden");
+                    document.getElementById("update-progress-fill").style.width = "64%";
+                    document.getElementById("update-progress-label").textContent = "64%";
+                    document.getElementById("update-plugin-row").classList.remove("hidden");
+                    document.getElementById("btn-install-update").textContent = "Mettre à jour & Redémarrer (v2.4.0)";
+                    banner.classList.remove("hidden");
+                    window.scrollTo(0, 0);
+                })();
+            `);
+            await new Promise((r) => setTimeout(r, 250));
+            const imgUpdate = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(targetDir, "pc-agent-update.png"), imgUpdate.toPNG());
+
+            await win.webContents.executeJavaScript(`
+                (() => {
+                    document.getElementById("update-banner").classList.add("hidden");
+                    window.scrollTo(0, document.body.scrollHeight);
+                })();
+            `);
+            await new Promise((r) => setTimeout(r, 250));
+            const imgBottom = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(targetDir, "pc-agent-version.png"), imgBottom.toPNG());
+
             console.log("[CAPTURE OK] Saved screenshots to", targetDir);
             isQuitting = true;
             app.quit();
@@ -432,6 +482,15 @@ function setupTray(icon) {
         {
             label: "Ouvrir StormLink PC",
             click: () => showMainWindow()
+        },
+        {
+            label: "Vérifier les mises à jour",
+            click: () => {
+                showMainWindow();
+                if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.send("updater:trigger-check");
+                }
+            }
         },
         { type: "separator" },
         {
@@ -546,6 +605,147 @@ function setupIpc() {
     ipcMain.handle("capture:set-mute-local", (_, mute) => {
         loopbackMuteLocal = Boolean(mute);
         return loopbackMuteLocal;
+    });
+
+    ipcMain.handle("app:info", () => {
+        const ctx = detectInstallContext();
+        const bd = findBetterDiscordPluginPath();
+        return {
+            version: pkg.version,
+            installMode: ctx.installMode,
+            betterDiscordPluginInstalled: bd.exists,
+            disableAutoUpdateCheck: qaSmokeMode || Boolean(captureDir)
+        };
+    });
+
+    ipcMain.handle("updater:check", async () => {
+        const ctx = detectInstallContext();
+        const bd = findBetterDiscordPluginPath();
+        const result = await checkLatestRelease(pkg.version);
+        if (result.ok) {
+            lastUpdateCheck = result;
+        }
+        return {
+            ...result,
+            installMode: ctx.installMode,
+            betterDiscordPluginInstalled: bd.exists
+        };
+    });
+
+    ipcMain.handle("updater:open-release", async (_, url) => {
+        const target = typeof url === "string" && isAllowedReleasePageUrl(url)
+            ? url
+            : "https://github.com/MMRStorm/StormLink/releases/latest";
+        await shell.openExternal(target);
+        return true;
+    });
+
+    ipcMain.handle("updater:install", async (event, opts) => {
+        if (isUpdating) {
+            return { ok: false, error: "Une mise à jour est déjà en cours." };
+        }
+        const ctx = detectInstallContext();
+        const bd = findBetterDiscordPluginPath();
+        const sendProgress = (payload) => {
+            if (!event.sender.isDestroyed()) {
+                event.sender.send("updater:progress", payload);
+            }
+        };
+
+        let check = lastUpdateCheck;
+        if (!check || !check.hasUpdate) {
+            check = await checkLatestRelease(pkg.version);
+            if (check.ok) lastUpdateCheck = check;
+        }
+        if (!check || !check.ok || !check.hasUpdate) {
+            return { ok: false, error: (check && check.error) || "Aucune nouvelle version disponible." };
+        }
+
+        isUpdating = true;
+        let pluginUpdated = false;
+        try {
+            if (opts && opts.updateDiscordPlugin && check.pluginAsset && bd.exists) {
+                sendProgress({ stage: "plugin", percent: 5, message: "Mise à jour du plugin BetterDiscord…" });
+                const pRes = await syncBetterDiscordPlugin(check.pluginAsset, bd.path, {
+                    currentVersion: pkg.version,
+                    onProgress: ({ percent }) => {
+                        sendProgress({
+                            stage: "plugin",
+                            percent: Math.min(20, Math.round(percent * 0.2)),
+                            message: `Mise à jour du plugin BetterDiscord… ${percent}%`
+                        });
+                    }
+                });
+                pluginUpdated = pRes.updated;
+            }
+
+            if (!check.exeAsset) {
+                return {
+                    ok: true,
+                    action: "open_release",
+                    pluginUpdated,
+                    releaseUrl: check.releaseUrl,
+                    message: "Exécutable introuvable dans cette release — ouverture de GitHub Releases."
+                };
+            }
+
+            const safeExeName = sanitizeExeAssetName(check.exeAsset.name);
+            if (!safeExeName) {
+                return { ok: false, pluginUpdated, error: "Nom d'exécutable de release invalide." };
+            }
+            const isPortable = ctx.installMode === "portable" && Boolean(ctx.portableExePath);
+            const destPath = isPortable
+                ? path.join(os.tmpdir(), "stormlink-update", safeExeName)
+                : path.join(app.getPath("downloads"), safeExeName);
+
+            sendProgress({ stage: "download", percent: pluginUpdated ? 20 : 0, message: `Téléchargement de v${check.latestVersion}…` });
+            await downloadAssetToFile(check.exeAsset.downloadUrl, destPath, {
+                currentVersion: pkg.version,
+                expectedSha256: check.exeAsset.sha256,
+                expectedSize: check.exeAsset.size,
+                minBytes: 1024 * 1024,
+                onProgress: ({ percent }) => {
+                    const scaled = pluginUpdated ? 20 + Math.round(percent * 0.78) : Math.round(percent * 0.98);
+                    sendProgress({
+                        stage: "download",
+                        percent: scaled,
+                        message: `Téléchargement de v${check.latestVersion}… ${percent}%`
+                    });
+                }
+            });
+
+            if (isPortable) {
+                sendProgress({ stage: "install", percent: 100, message: "Redémarrage pour appliquer la mise à jour…" });
+                installPortableUpdate(destPath, ctx.portableExePath, process.pid);
+                setTimeout(() => {
+                    isQuitting = true;
+                    app.quit();
+                }, 400);
+                return {
+                    ok: true,
+                    action: "restarting",
+                    pluginUpdated,
+                    path: ctx.portableExePath
+                };
+            }
+
+            sendProgress({ stage: "done", percent: 100, message: `v${check.latestVersion} téléchargée dans Téléchargements.` });
+            shell.showItemInFolder(destPath);
+            return {
+                ok: true,
+                action: "downloaded",
+                pluginUpdated,
+                path: destPath
+            };
+        } catch (err) {
+            return {
+                ok: false,
+                pluginUpdated,
+                error: err && err.message ? err.message : "Échec de la mise à jour."
+            };
+        } finally {
+            isUpdating = false;
+        }
     });
 
     ipcMain.on("lan:send", (_, msg) => {

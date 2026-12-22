@@ -1,11 +1,26 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const dgram = require("node:dgram");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
 const WebSocket = require("ws");
 const { encodeStereoPacket, decodeStereoPacket, parseAudioPacketHeader, CODEC_ADPCM, CODEC_OPUS } = require("../src/adpcm");
 const { LocalDiscordApiServer, classifyMusicSource } = require("../src/local-api");
 const { LanDiscoveryAndSignalServer, DISCOVER_MAGIC } = require("../src/lan-server");
+const {
+    isNewerVersion,
+    isAllowedDownloadUrl,
+    isAllowedReleasePageUrl,
+    sanitizeExeAssetName,
+    checkLatestRelease,
+    downloadAssetToFile,
+    syncBetterDiscordPlugin,
+    buildPortableUpdateScript
+} = require("../src/pc-updater");
 
 async function testAdpcmCodec() {
     const sampleRate = 48000;
@@ -246,10 +261,182 @@ async function testLanServer() {
     console.log("[PASS] LanDiscoveryAndSignalServer (UDP discovery + WS direct + relay)");
 }
 
+async function testPcUpdater() {
+    // 1. Semver checks
+    assert.equal(isNewerVersion("2.3.0", "2.2.0"), true);
+    assert.equal(isNewerVersion("v2.3.0", "2.2.9"), true);
+    assert.equal(isNewerVersion("2.2.0", "2.2.0"), false);
+    assert.equal(isNewerVersion("2.1.9", "2.2.0"), false);
+    assert.equal(isNewerVersion("2.2.1", "2.2.0"), true);
+
+    // 2. URL allowlist checks
+    assert.equal(isAllowedDownloadUrl("https://github.com/MMRStorm/StormLink/releases/download/v2.3.0/StormLink-PC-v2.3.0-portable.exe"), true);
+    assert.equal(isAllowedDownloadUrl("https://objects.githubusercontent.com/some/asset"), true);
+    assert.equal(isAllowedDownloadUrl("http://github.com/MMRStorm/StormLink/releases/latest"), false);
+    assert.equal(isAllowedDownloadUrl("https://evil.example.com/payload.exe"), false);
+    assert.equal(isAllowedReleasePageUrl("https://github.com/MMRStorm/StormLink/releases/tag/v2.3.0"), true);
+    assert.equal(isAllowedReleasePageUrl("https://github.com/MMRStorm/StormLink/../../evil/repo"), false);
+    assert.equal(isAllowedReleasePageUrl("https://evil.example.com/phish"), false);
+    assert.equal(sanitizeExeAssetName("StormLink-PC-v2.4.0-portable.exe"), "StormLink-PC-v2.4.0-portable.exe");
+    assert.equal(sanitizeExeAssetName("../../evil.exe"), null);
+    assert.equal(sanitizeExeAssetName("evil&whoami.exe"), null);
+    assert.equal(sanitizeExeAssetName("not-an-exe.js"), null);
+
+    // 2b. Portable update script must never interpolate paths and must handle UTF-8 + cleanup
+    const script = buildPortableUpdateScript();
+    assert.ok(script.includes("chcp 65001 >NUL"));
+    assert.ok(script.includes("%SL_SRC%") && script.includes("%SL_DST%") && script.includes("%SL_PID%"));
+    assert.ok(script.includes("goto cleanup"));
+    assert.ok(script.includes("del /f /q \"%~f0\""));
+
+    // 3. Mock GitHub release API + asset download + SHA-256 verify + plugin sync
+    const fakeExe = Buffer.alloc(4096, 0x42);
+    const exeSha = crypto.createHash("sha256").update(fakeExe).digest("hex");
+    const fakePlugin = Buffer.from("\uFEFF/**\n * @name StormLinkControls\n * @version 2.3.0\n */\n" + "x".repeat(1200), "utf8");
+    const pluginSha = crypto.createHash("sha256").update(fakePlugin).digest("hex");
+
+    const srv = http.createServer((req, res) => {
+        const port = srv.address().port;
+        if (req.url === "/releases/latest") {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({
+                tag_name: "v2.4.0",
+                html_url: "https://github.com/MMRStorm/StormLink/releases/tag/v2.4.0",
+                body: "- New updater\n- Performance tweaks",
+                assets: [
+                    {
+                        name: "StormLink-PC-v2.4.0-portable.exe",
+                        size: fakeExe.length,
+                        digest: `sha256:${exeSha}`,
+                        browser_download_url: `http://127.0.0.1:${port}/assets/app.exe`
+                    },
+                    {
+                        name: "StormLinkControls.plugin.js",
+                        size: fakePlugin.length,
+                        digest: `sha256:${pluginSha}`,
+                        browser_download_url: `http://127.0.0.1:${port}/assets/plugin.js`
+                    }
+                ]
+            }));
+            return;
+        }
+        if (req.url === "/assets/app.exe") {
+            res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": String(fakeExe.length) });
+            res.end(fakeExe);
+            return;
+        }
+        if (req.url === "/assets/plugin.js") {
+            res.writeHead(200, { "Content-Type": "text/javascript", "Content-Length": String(fakePlugin.length) });
+            res.end(fakePlugin);
+            return;
+        }
+        if (req.url === "/assets/redirect-evil") {
+            res.writeHead(302, { Location: "http://169.254.169.254/latest/meta-data/" });
+            res.end();
+            return;
+        }
+        res.writeHead(404);
+        res.end();
+    });
+
+    await new Promise((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    const port = srv.address().port;
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stormlink-upd-test-"));
+
+    try {
+        const info = await checkLatestRelease("2.3.0", {
+            apiUrl: `http://127.0.0.1:${port}/releases/latest`,
+            allowLocalhostForTests: true
+        });
+        assert.equal(info.ok, true);
+        assert.equal(info.hasUpdate, true);
+        assert.equal(info.latestVersion, "2.4.0");
+        assert.equal(info.exeAsset.sha256, exeSha);
+        assert.equal(info.pluginAsset.sha256, pluginSha);
+
+        const progressValues = [];
+        const exeDest = path.join(tmpDir, "StormLink-PC.exe");
+        const dl = await downloadAssetToFile(info.exeAsset.downloadUrl, exeDest, {
+            allowLocalhostForTests: true,
+            expectedSha256: info.exeAsset.sha256,
+            expectedSize: info.exeAsset.size,
+            onProgress: (p) => progressValues.push(p.percent)
+        });
+        assert.equal(dl.sha256, exeSha);
+        assert.ok(progressValues.includes(100));
+        assert.equal(fs.readFileSync(exeDest).length, fakeExe.length);
+
+        // Tampered SHA-256 must fail and clean up .part file
+        const badDest = path.join(tmpDir, "bad.exe");
+        await assert.rejects(
+            () => downloadAssetToFile(info.exeAsset.downloadUrl, badDest, {
+                allowLocalhostForTests: true,
+                expectedSha256: "0".repeat(64)
+            }),
+            /SHA-256/
+        );
+        assert.equal(fs.existsSync(badDest), false);
+        assert.equal(fs.existsSync(`${badDest}.part`), false);
+
+        // Fail-closed: missing expectedSha256 must be rejected
+        await assert.rejects(
+            () => downloadAssetToFile(info.exeAsset.downloadUrl, badDest, {
+                allowLocalhostForTests: true
+            }),
+            /SHA-256/
+        );
+        assert.equal(fs.existsSync(badDest), false);
+
+        // Forbidden redirect target must be rejected BEFORE following
+        await assert.rejects(
+            () => downloadAssetToFile(`http://127.0.0.1:${port}/assets/redirect-evil`, badDest, {
+                allowLocalhostForTests: true,
+                expectedSha256: exeSha
+            }),
+            /Redirection/
+        );
+
+        // Too-small payload must be rejected
+        await assert.rejects(
+            () => downloadAssetToFile(info.exeAsset.downloadUrl, badDest, {
+                allowLocalhostForTests: true,
+                expectedSha256: exeSha,
+                minBytes: fakeExe.length + 10
+            }),
+            /incomplet/
+        );
+        assert.equal(fs.existsSync(`${badDest}.part`), false);
+
+        // BetterDiscord plugin sync (strips BOM, rejects invalid header)
+        const pluginDest = path.join(tmpDir, "StormLinkControls.plugin.js");
+        const pRes = await syncBetterDiscordPlugin(info.pluginAsset, pluginDest, {
+            allowLocalhostForTests: true
+        });
+        assert.equal(pRes.updated, true);
+        const pluginContent = fs.readFileSync(pluginDest, "utf8");
+        assert.ok(pluginContent.includes("@version 2.3.0"));
+        assert.ok(!pluginContent.startsWith("\uFEFF"));
+
+        await assert.rejects(
+            () => syncBetterDiscordPlugin(
+                { downloadUrl: info.exeAsset.downloadUrl, sha256: exeSha, size: fakeExe.length },
+                path.join(tmpDir, "bad-plugin.js"),
+                { allowLocalhostForTests: true }
+            ),
+            /En-tête/
+        );
+        console.log("[PASS] PcUpdater (semver, URL/redirect/name allowlist, fail-closed SHA-256, minBytes, BD plugin sync, safe script)");
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        await new Promise((resolve) => srv.close(resolve));
+    }
+}
+
 (async () => {
     await testAdpcmCodec();
     await testLocalApi();
     await testLanServer();
+    await testPcUpdater();
 })().catch((err) => {
     console.error("[FAIL]", err);
     process.exit(1);
